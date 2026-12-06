@@ -1,0 +1,9 @@
+[Unit]
+Description=Teyit - gunluk gorev (dizin/GLPI esitleme, hatirlatmalar)
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=teyit
+ExecStart=/usr/bin/php /opt/teyit/bin/daily.php

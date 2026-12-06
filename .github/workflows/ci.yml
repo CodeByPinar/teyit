@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Lint + entegrasyon testleri (MariaDB 10.11)
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: teyit_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP sözdizimi
+        run: find src bin public templates tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Test hesapları (uygulama hesabı TRIGGER/DROP yetkisiz)
+        run: |
+          mysql -h127.0.0.1 -uroot -proot <<'SQL'
+          CREATE USER 'teyit_test_migrate'@'%' IDENTIFIED BY 'migrate-test-pass';
+          GRANT CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER, SELECT, INSERT, UPDATE, DELETE ON teyit_test.* TO 'teyit_test_migrate'@'%';
+          CREATE USER 'teyit_test_app'@'%' IDENTIFIED BY 'app-test-pass';
+          GRANT SELECT, INSERT, UPDATE, DELETE ON teyit_test.* TO 'teyit_test_app'@'%';
+          SQL
+      - name: Testler
+        run: TEYIT_CONFIG=tests/config.test.php php tests/run.php
+
+  install:
+    name: install.sh — temiz Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Önceden kurulu MySQL'i kaldır (runner imajında var)
+        run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get purge -y -qq 'mysql-*' >/dev/null
+          sudo rm -rf /var/lib/mysql /etc/mysql
+      - name: Kurulum (demo verisiyle)
+        run: sudo ./deploy/install.sh --domain localhost --demo --no-firewall
+      - name: İkinci çalıştırma (idempotent)
+        run: sudo ./deploy/install.sh --domain localhost --no-firewall
+      - name: Duman testi
+        run: |
+          curl -fsSk https://localhost/login | grep -q 'Teyit'
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/bootstrap.php)" = 404
+          for p in / /people /apps /access /campaigns /reviews /remediation /sod /integrations /settings; do
+            test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost$p)" = 303
+          done
+          test "$(sudo mariadb -N -B -e "SELECT COUNT(*) FROM teyit.review_items")" -ge 80
+          test "$(sudo mariadb -N -B -e "SELECT COUNT(*) FROM teyit.campaigns WHERE status = 'active'")" = 1
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/static/app.css)" = 200
+          sudo systemctl list-timers 'teyit-*' --no-pager
+          sudo systemctl start teyit-backup.service teyit-daily.service
+          sudo sh -c 'ls /var/backups/teyit/*/SHA256SUMS'
