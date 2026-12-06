@@ -27,6 +27,8 @@ ISO 27001 A.5.15 / A.5.18, KVKK teknik tedbirleri ve SOX benzeri denetimlerde is
 
 PHP 8.3 + MariaDB ile yazıldı. Framework, Composer bağımlılığı ve CDN yok. Ubuntu Server 24.04 üzerinde tek komutla kurulur.
 
+> **Kullanım kılavuzu:** [Teyit-Kullanim-Kilavuzu.pdf](docs/kilavuz/Teyit-Kullanim-Kilavuzu.pdf) (32 sayfa, A4). Kavramlar, roller, listelerin yüklenmesi, risk işaretleri, kampanya açma, yöneticiler için karar verme, kaldırma ve doğrulama, rapor, bağlantılar, önerilen çalışma düzeni ve sık sorulan sorular.
+
 ## İçindekiler
 
 - [Ne yapar](#ne-yapar)
@@ -413,7 +415,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON teyit_test.* TO 'teyit_test_app'@'127.0.
 TEYIT_CONFIG=tests/config.test.php php tests/run.php
 ```
 
-108 test: personel ve erişim içe aktarma (ön izleme, eşleştirme, ayrılanlar), risk işaretleri, görev ayrılığı, kampanya akışı ve veritabanı kuralları (kendi erişimine karar verememe, gerekçesiz riskli "kalsın", kapalı kampanyada değişiklik), kaldırmanın doğrulanması, davet bağlantısı, sahte dizin ve sahte GLPI ile eşitleme, demo verisi ve tüm sayfaların her rolle açılması. GitHub Actions her push'ta testleri çalıştırır ve kurulum betiğini temiz bir Ubuntu 24.04'te dener.
+109 test: personel ve erişim içe aktarma (ön izleme, eşleştirme, ayrılanlar), risk işaretleri, görev ayrılığı, kampanya akışı ve veritabanı kuralları (kendi erişimine karar verememe, gerekçesiz riskli "kalsın", kapalı kampanyada değişiklik), kaldırmanın doğrulanması, davet bağlantısı, sahte dizin ve sahte GLPI ile eşitleme, demo verisi ve tüm sayfaların her rolle açılması. GitHub Actions her push'ta testleri çalıştırır ve kurulum betiğini temiz bir Ubuntu 24.04'te dener.
 
 <details>
 <summary>Klasörler</summary>
@@ -422,7 +424,7 @@ TEYIT_CONFIG=tests/config.test.php php tests/run.php
 bin/         migrate, create-user, seed-demo, daily
 database/    migration'lar (tablolar, tetikleyiciler)
 deploy/      install.sh, backup.sh, nginx, php-fpm, systemd
-docs/        ekran görüntüleri
+docs/        ekran görüntüleri ve kullanım kılavuzu (PDF)
 public/      index.php ve statik dosyalar
 src/         alan sınıfları, LDAP, GLPI, SMTP ve route'lar
 templates/   sayfa şablonları
@@ -437,7 +439,7 @@ tests/       entegrasyon testleri
 - Dizin, GLPI ve SMTP parolaları yalnızca `config.php` dosyasındadır.
 - Davet bağlantıları tek kullanımlık ve sürelidir; veritabanında yalnızca özetleri tutulur.
 - Sıkı CSP (satır içi script ve stil yok), CSRF koruması, HSTS, `X-Frame-Options: DENY`. CSV dışa aktarımda formül olarak çalışabilecek hücreler kaçışlanır.
-- Parolalar `password_hash` ile saklanır, giriş denemeleri sınırlanır, iki aşamalı doğrulama zorunlu tutulabilir.
+- Parolalar `password_hash` ile saklanır, giriş denemeleri sınırlanır, iki aşamalı doğrulama zorunlu tutulabilir. Telefonunu kaybeden kullanıcının doğrulamasını yönetici sıfırlayabilir.
 
 ## Sınırlar
 

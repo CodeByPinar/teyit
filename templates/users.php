@@ -1,4 +1,5 @@
 <?php
+use Teyit\Auth;
 $src = ['local' => 'Yerel', 'ldap' => 'Dizin'];
 $roleHint = [
     'admin'    => 'Her şey, kullanıcılar ve ayarlar dahil.',
@@ -27,6 +28,7 @@ $roleHint = [
         <td class="nowrap small"><?= $u['last_login_at'] ? e(fmt_date($u['last_login_at'], true)) : '<span class="muted">hiç girmedi</span>' ?><?= (int) $u['open_invite'] ? '<div class="muted">bağlantı gönderildi</div>' : '' ?></td>
         <td><?php if ($local): ?><input type="password" name="password" form="<?= $fid ?>" placeholder="boş = değişmez" minlength="12" autocomplete="new-password" aria-label="Yeni parola"><?php else: ?><span class="muted small">dizinde</span><?php endif; ?></td>
         <td class="nowrap"><form id="<?= $fid ?>" method="post" action="/users/<?= (int) $u['id'] ?>"><?= csrf_field() ?><button class="btn btn-sm">Kaydet</button></form>
+          <?php if ((int) $u['totp_enabled'] && (int) $u['id'] !== Auth::id()): ?><form method="post" action="/users/<?= (int) $u['id'] ?>/2fa-reset"><?= csrf_field() ?><button class="btn btn-sm btn-ghost" data-confirm="<?= e($u['name']) ?> için iki aşamalı doğrulama sıfırlansın mı? Telefonunu kaybeden kullanıcı için kullanın." title="Telefonunu kaybeden kullanıcı için">2FA sıfırla</button></form><?php endif; ?>
           <?php if ($local && (int) $u['is_active']): ?><form method="post" action="/users/<?= (int) $u['id'] ?>/invite"><?= csrf_field() ?><button class="btn btn-sm btn-ghost" title="Parola belirleme bağlantısı gönder">Bağlantı gönder</button></form><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>

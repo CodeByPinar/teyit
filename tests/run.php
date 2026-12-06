@@ -569,9 +569,44 @@ test('sistem sahibi kendi sistemlerinin kaldırma listesini görür', fn () => o
 Auth::actAs($u('ic.denetim@ornek.local'));
 test('denetçi her şeyi görür, değiştiremez', function () use ($open, $active, $app) {
     ok(str_contains($open("/campaigns/{$active['code']}"), '</html>') && str_contains($open('/people'), '</html>'));
-    foreach (['/campaigns/new', "/apps/$app/edit", '/people/import', '/users', '/integrations'] as $p) {
+    ok(str_contains($open('/audit'), 'Denetim izi'));
+    foreach (['/campaigns/new', "/apps/$app/edit", '/people/import', '/users', '/integrations', '/settings'] as $p) {
         throws(fn () => $open($p));
     }
+});
+
+$post = static function (string $p, array $data) use ($routes): void {
+    $_POST = $data;
+    try {
+        foreach ($routes as [$m, $pattern, $handler]) {
+            if ($m === 'POST' && preg_match('#^' . $pattern . '$#u', $p, $match)) {
+                try {
+                    $handler(...array_filter($match, 'is_string', ARRAY_FILTER_USE_KEY));
+                } catch (\RuntimeException $e) {
+                    if (!str_starts_with($e->getMessage(), 'Yönlendirme')) {
+                        throw $e;
+                    }
+                }
+                return;
+            }
+        }
+        throw new \RuntimeException("Yol yok: $p");
+    } finally {
+        $_POST = [];
+    }
+};
+Auth::actAs($u('selin.celik@ornek.local'));
+test('yönetici başkasının iki aşamalı doğrulamasını sıfırlar, kendisininkini sıfırlayamaz', function () use ($post, $u) {
+    $z = $u('zeynep.arslan@ornek.local');
+    $me = $u('selin.celik@ornek.local');
+    Db::exec("UPDATE users SET totp_enabled = 1, totp_secret = 'ABCDEFGHIJKLMNOP' WHERE id IN (?, ?)", [$z['id'], $me['id']]);
+    $post("/users/{$z['id']}/2fa-reset", []);
+    $post("/users/{$me['id']}/2fa-reset", []);
+    ok((int) $u('zeynep.arslan@ornek.local')['totp_enabled'] === 0 && $u('zeynep.arslan@ornek.local')['totp_secret'] === null);
+    ok((int) $u('selin.celik@ornek.local')['totp_enabled'] === 1);
+    ok((bool) Db::value("SELECT 1 FROM audit_log WHERE action = 'user.2fa_reset' AND entity_id = ?", [(string) $z['id']]));
+    Db::exec('UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?', [$me['id']]);
+    $_SESSION['flash'] = [];
 });
 
 @unlink(data_dir('pending') . "/$tok.csv");

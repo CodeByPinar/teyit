@@ -24,7 +24,7 @@ $groups = [
     'Yönetim' => [
         '/users'    => ['Kullanıcılar', 'admin', null, 'shield'],
         '/settings' => ['Ayarlar', 'admin', null, 'sliders'],
-        '/audit'    => ['Denetim izi', 'admin', null, 'history'],
+        '/audit'    => ['Denetim izi', 'view', null, 'history'],
     ],
 ];
 $badges = [];

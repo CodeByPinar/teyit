@@ -110,7 +110,7 @@ return [
 
     // ---------------------------------------------------------------- Yönetim
     ['GET', '/audit', static function () {
-        Auth::require('admin');
+        Auth::require('view');
         $page = max(1, (int) query('page', '1'));
         $per = 100;
         $rows = Db::all(
@@ -186,6 +186,19 @@ return [
             }
             Audit::log('user.update', 'user', (string) $target['id'], ['role' => $role, 'active' => $active, 'password_reset' => $pass !== '']);
             flash('ok', "{$target['name']} güncellendi.");
+        }, '/users');
+    }],
+
+    ['POST', "/users/$I/2fa-reset", static function (string $id) {
+        $me = Auth::require('admin');
+        guard(static function () use ($id, $me) {
+            $u = Db::one('SELECT * FROM users WHERE id = ? AND totp_enabled = 1', [(int) $id]) ?? throw new \DomainException('Bu kullanıcının iki aşamalı doğrulaması açık değil.');
+            if ((int) $u['id'] === (int) $me['id']) {
+                throw new \DomainException('Kendi doğrulamanızı Güvenlik sayfasından kapatın.');
+            }
+            Db::exec('UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_last_step = NULL WHERE id = ?', [$u['id']]);
+            Audit::log('user.2fa_reset', 'user', (string) $u['id'], ['email' => $u['email']]);
+            flash('ok', "{$u['name']} için iki aşamalı doğrulama sıfırlandı. Bir sonraki girişte yeniden kurması gerekir" . (setting('require_2fa', '0') === '1' && in_array($u['role'], ['admin', 'editor'], true) ? ' (kurum politikası gereği zorunlu).' : '.'));
         }, '/users');
     }],
 
